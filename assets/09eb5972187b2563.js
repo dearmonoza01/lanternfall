@@ -23,6 +23,9 @@ const G2=window.SWSK2={ver:'swsk2-r295b',on:!/[?&]swsk2=off\b/.test(Q),bal:!/[?&
     SLOT:{1:'sk1',2:'atk4',3:'atk5',4:'sk2'},CDID:{1:'wsSword1',2:'wsAtk4',3:'wsAtk5',4:'wsSword2'},NAME:{1:'พุ่งทะลวง',2:'ทุบฟ้าถล่ม',3:'ปราการเหล็ก',4:'กระแทกสะท้าน'},
     OLD:{1:'พายุคมดาบ',2:'ดาบพิพากษา',3:'เขตแดนดาบพิทักษ์',4:'เขี้ยวผ่าศิลา'}}};
 if(!G2.on)return;
+/* r314 ?swfit=off = r313: the sword skills were drawn / moved / hit at the DEMO scale (PXR .1485, S .27) but the game hero is 0.745 of the demo hero (rig scale 0.1106) -> 1.34 x wider than the demo relative to the hero. FIT = effects, travel, hit areas and the wave half-width use the hero scale. */
+G2.fit=!/[?&]swfit=off\b/.test(String(location.search||""));
+if(G2.fit){const _hs=()=>{try{const X=window.PUPPETX;return X.cfg.TARGET_H*X.cfg.H_FACTOR/(X.refH||560)}catch(_){return .1485}},C0=G2.cfg;try{Object.defineProperty(C0,"PXR",{get(){return _hs()},set(v){},configurable:true});Object.defineProperty(C0,"S",{get(){return _hs()/C0.DEMO_SC},set(v){},configurable:true});Object.defineProperty(C0,"WAVEHW",{get(){return 110*_hs()/.1485},set(v){},configurable:true})}catch(e){G2.err="swfit "+e}}
 if(!K2.def||!K2.pose||!K2.D||!K2.FX||!window.__WSK){G2.on=false;G2.err='sword motion files / skill window missing';return}
 const ERR=(w,e)=>{G2.err=w+': '+((e&&e.message)||e);try{console.error('[SWSK2]',w,e)}catch(_){}};
 const C=G2.cfg,FT=C.FT,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));

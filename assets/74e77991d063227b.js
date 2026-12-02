@@ -24,7 +24,8 @@ if(!S||!A||!A2||!FX||!T8){H.on=false;H.err='hammer module / api2 / hkfx / turret
 const ERR=(w,e)=>{H.err=w+': '+((e&&e.message)||e);try{console.error('[HAMSK2]',w,e)}catch(_){}};
 const C2=A2.C2(),C=S.cfg,alive=e=>e&&!e.dead&&e.hp>0;
 const FT=.03,curveA=A.curveA,lv=A.lv;
-const FXR=()=>H.r13?.27:(function(){try{const X=window.PUPPETX;return X.cfg.TARGET_H*X.cfg.H_FACTOR/(X.refH||560)/.55}catch(_){return .2}})();   /* r304: with ?hamr13 the effects are drawn at Motion's demo scale 0.27 px per stage unit (the game's own hero scale gives 0.201), so Motion's radii (landing 151, spins 113-130, waves 162 216 270, blasts 155 204, zaps 205-248, thunder 365, field 278) are the real drawn sizes */
+const HFIT=!/[?&]hamfit=off\b/.test(String(location.search||""));H.fit=HFIT;   /* r314 ?hamfit=off = r313: r13 effects + hit radii at the demo scale 0.27 (1.34 x the hero-proportional size); fit = the hero scale 0.201 */
+const FXR=()=>(H.r13&&!HFIT)?.27:(function(){try{const X=window.PUPPETX;return X.cfg.TARGET_H*X.cfg.H_FACTOR/(X.refH||560)/.55}catch(_){return .2}})();   /* r304: with ?hamr13 the effects are drawn at Motion's demo scale 0.27 px per stage unit (the game's own hero scale gives 0.201), so Motion's radii (landing 151, spins 113-130, waves 162 216 270, blasts 155 204, zaps 205-248, thunder 365, field 278) are the real drawn sizes */
 /* r303: ?turretbal (Balance 'Gear Turret r1b', UNAPPROVED placeholders): burst every 4.0 s, no '70 % each when 2 are up', Lv5 bonus = range 360 -> 420 px. ?turret2: up to 2 turrets from Lv1 (patch in the base addObj). Both ?...=off = r302 */
 const turR=l=>C2.turret.range*(H.tbal&&l>=5?420/360:1)*A2.rngMul();
 /* ---------------- numbers (per hit, % of the hammer basic hit at Lv4; x curveA(level) x object bonus where the game applies it) ---------------- */
@@ -39,7 +40,7 @@ const SMASH0=C.smash.pct;
 if(R13){const s9=SMASH0/9,d10=3*C2.dolls.pct/10,d5=5*C2.dolls.pct/10;
   Object.assign(N.bal,{smashRise:20,smashSpin:15,smashSlam:60,smashWave:20,dollRam:12,dollBoom:30,dollRam5:20,dollBoom5:50,dollSplash:.5,landR:Math.round(560*FXR())});
   Object.assign(N.off,{smashRise:s9,smashSpin:s9,smashSlam:s9,smashWave:s9,dollRam:d10,dollBoom:d10,dollRam5:d5,dollBoom5:d5,dollSplash:.5,landR:Math.round(560*FXR())});
-  if(window.HMR13){C.smash.dur=HMR13.dur;C.smash.hit=(24-HMR13.F0)*FT;C.smash.reach=200;C.smash.ring=200;C.smash.arc=360}}
+  if(window.HMR13){C.smash.dur=HMR13.dur;C.smash.hit=(24-HMR13.F0)*FT;C.smash.reach=Math.round(200*FXR()/.27);C.smash.ring=Math.round(200*FXR()/.27);C.smash.arc=360}}
 H.table=()=>{const o={};for(const L of [1,4,5,10]){const v=V(),k=curveA(L);o['Lv'+L]={turretShot:+(v.turret*k).toFixed(1),landing:+(v.land*k).toFixed(1),smashSlam:+(v.smashSlam*k).toFixed(1),smashAfter:+(v.smashAfter*k).toFixed(1),
   dollRam:+(v.dollRam*k).toFixed(1),dollBoom:+(v.dollBoom*k).toFixed(1),trapBurst:+(v.trapBurst*k).toFixed(1),trapZap:+(v.trapZap*k).toFixed(1),trapThunder:+(v.trapThunder*k).toFixed(1)}}return o};
 /* Smash: the original slam keeps its area + stun, its % becomes the slam value */

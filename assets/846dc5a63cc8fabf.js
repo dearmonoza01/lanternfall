@@ -43,7 +43,7 @@ function pctOf(n,k,L){const sk=KEY[n],c=CFG()[sk];
   if(G2.bal)return per(V4[sk][partOf(n,k)],L);
   if(n===1)return c.mul*100/7;if(n===2)return c.mul*2*100/8;if(n===3)return c.mul*8*100/9;return c.mul*c.ticks*100/8}
 G2.table=()=>{const o={};for(const L of [1,4,5,10]){const r={};for(let n=1;n<=4;n++){const hs=K2.D[n].hits;let tot=0;const parts={};hs.forEach((_,k)=>{const p=pctOf(n,k,L);tot+=p;parts[partOf(n,k)]=+p.toFixed(1)});r[KEY[n]]=Object.assign(parts,{total:+tot.toFixed(1)})}o['Lv'+L]=r}return o};
-const smokeR=L=>G2.bal?((window.HITREAL&&HITREAL.on)?351:(L<5?180:225*(1+.03*(L-5)))):CFG().smoke.r;   /* r295: the 10 s cloud = Motion's r6 cut radius 351, no Lv growth (Balance 15:29) */
+const smokeR=L=>G2.bal?((window.HITREAL&&HITREAL.on)?351*FK():(L<5?180:225*(1+.03*(L-5)))):CFG().smoke.r;   /* r295: the 10 s cloud = Motion's r6 cut radius 351, no Lv growth (Balance 15:29) */
 /* ---------------- clip clock ---------------- */
 const FT=G2.cfg.FT;
 const F0of=A=>A.mode==='solo'?-3:(A.n===1?-3:0);
@@ -53,6 +53,9 @@ function poseAt(A,t){const d=defOf(A),f=Math.min(frameAt(A,t),d.F1),q=clamp((f-d
 const hiddenAt=(n,f)=>(K2.D[n].hide||[]).some(h=>f>=h[0]&&f<h[1]);
 function heroSc(){if(G2.sc)return G2.sc;try{const X=window.PUPPETX;return X.cfg.TARGET_H*X.cfg.H_FACTOR/(X.refH||560)}catch(_){return .1485}}
 const fwOf=A=>Math.cos(A.face)>=0?1:-1;
+/* r313 ?dagfit=off = r312: the dagger skills were drawn / moved / hit at the DEMO scale (0.1485 px per rig unit, 0.27 per stage unit) but the game hero is 0.745 of the demo hero (rig scale 0.1106), so everything was 1.34 x wider than the demo relative to the hero. FIT = effects, travel and hit areas use the hero scale. */
+G2.fit=!/[?&]dagfit=off\b/.test(String(location.search||""));try{Object.defineProperty(G2.cfg,"PXR",{get(){return G2.fit?heroSc():.1485},set(v){},configurable:true})}catch(e){G2.err="dagfit "+e}
+const FK=()=>G2.cfg.PXR/.1485;
 /* ---------------- targets ---------------- */
 const live=()=>enemies.filter(e=>API.liveE(e));
 const szOf=e=>(e.sz||16);
@@ -76,7 +79,7 @@ function targets(A,k){const n=A.n,L=A.L,c=G2.cfg,part=partOf(n,k);
    S2 cuts r184 at 40 ahead / 40 behind / r219 at 19 ahead (air), fan lane 32-718 px ahead half-width 70 (Balance Lv5: 84); S3 shadows r284 round the reappear point, plunge r305;
    S4 bomb burst r351 at the bomb point (hit when the bomb has landed, +0.04 s), cuts r351 round the cloud centre, rise r227. Effects (dgfx r6) drawn at the handoff scale 0.27 px per stage unit, clones hero-sized (330 stage = 89 px). Ground areas flattened like the drawn rings (depth / 2).
    ?dgbal on (Balance proposal) limits: S1 dash 1 monster (Lv5+: 2); S2 max 2 cut hits and 2 fan hits per monster per cast; S3 each shadow = locked monster + up to 2 others. ?hitreal=off = r294b areas. */
-function realTargets(A,k,HR){const d=K2.D[A.n],h=d.hits[k],fx=d.fx[h]||['rad',0,0,400],n=A.n,L=A.L,part=partOf(n,k),ang=A.face,X=P.x,Y=P.y,S=.27,lab='dagger S'+n+' f'+h+' '+part;
+function realTargets(A,k,HR){const d=K2.D[A.n],h=d.hits[k],fx=d.fx[h]||['rad',0,0,400],n=A.n,L=A.L,part=partOf(n,k),ang=A.face,X=P.x,Y=P.y,S=G2.cfg.PXR/G2.cfg.DEMO_SC,lab='dagger S'+n+' f'+h+' '+part;
   let out=[];
   if(fx[0]==='box'){const l0=(fx[2]||0)*S,l1=l0+(fx[3]||0)*S,hw=(G2.bal&&L>=5)?84:70;HR.shape({k:'lane',x:X,y:Y,ang,l0,l1,hw,label:lab});out=HR.live().filter(e=>HR.inLane(e,X,Y,ang,l0,l1,hw)).map(e=>({e,d:HR.uOf(e,X,Y,ang)}))}
   else{let cx=X+Math.cos(ang)*(fx[2]||0)*S,cy=Y+Math.sin(ang)*(fx[2]||0)*S;if(n===4&&k<7&&A.cx!=null){cx=A.cx;cy=A.cy}const R=(fx[3]||400)*S;
@@ -106,9 +109,9 @@ function start(k){const n=NUM[k],c=CFG()[k],L=lvOf(k);
     ctx:API.mkCtx(c.id,K2.D[n].hits.length),tr:1,trF:null};
   A.ctx.el=c.el;
   if(n===3){if(!e||Math.hypot(e.x-P.x,e.y-P.y)>G2.cfg.STORMR+szOf(e))return refuse(k,'ไม่มีเป้าในระยะ '+G2.cfg.STORMR+' px');
-    A.face=Math.atan2(e.y-P.y,e.x-P.x);A.tr=clamp(Math.hypot(e.x-P.x,e.y-P.y)/193,.05,1.6);A.trF=[3,4]}
+    A.face=Math.atan2(e.y-P.y,e.x-P.x);A.tr=clamp(Math.hypot(e.x-P.x,e.y-P.y)/(193*FK()),.05,1.6);A.trF=[3,4]}
   else if(n===4){let dx=a.pt.x-P.x,dy=a.pt.y-P.y,dl=Math.hypot(dx,dy);const rg=G2.cfg.SMOKERANGE;if(dl>rg){dx*=rg/dl;dy*=rg/dl;dl=rg}if(dl<1){dx=Math.cos(ang)*190;dy=Math.sin(ang)*190;dl=190}
-    A.face=Math.atan2(dy,dx);A.cx=P.x+dx;A.cy=P.y+dy;A.cd=dl;A.R=smokeR(L);A.tr=clamp(dl/189,.05,1.7);A.trF=[5,6]}
+    A.face=Math.atan2(dy,dx);A.cx=P.x+dx;A.cy=P.y+dy;A.cd=dl;A.R=smokeR(L);A.tr=clamp(dl/(189*FK()),.05,1.7);A.trF=[5,6]}
   else if(e&&n===1&&Math.hypot(e.x-P.x,e.y-P.y)>G2.cfg.DASH+szOf(e))e=null;
   A.e=e;
   /* pay: MP then cooldown in the same tick (the easy rule converts the cooldown on write and refunds 40 % of the MP) */
