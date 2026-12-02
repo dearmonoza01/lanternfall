@@ -1944,7 +1944,7 @@ function drawEnemy_v1(e){
     const ag=isAggressive(e),bw=m.boss?170:Math.max(46,s*2.4),by=top-12;
     const _bar=yb=>{ctx.fillStyle='rgba(3,6,18,.8)';rrect(x-bw/2-1,yb-1,bw+2,7,4);ctx.fill();
     const k=clamp(e.hp/e.maxHp,0,1);const g=ctx.createLinearGradient(x-bw/2,0,x+bw/2,0);
-    if(ag){g.addColorStop(0,'#b0102a');g.addColorStop(1,'#ff6a7a');}else{g.addColorStop(0,'#1f9a4a');g.addColorStop(1,'#8dffa8');}
+    if(ag||window.__MOBHPRED&&__MOBHPRED.on){g.addColorStop(0,'#b0102a');g.addColorStop(1,'#ff6a7a');}else{g.addColorStop(0,'#1f9a4a');g.addColorStop(1,'#8dffa8');}
     ctx.fillStyle=g;rrect(x-bw/2,yb,bw*k,5,3);ctx.fill();};e._bw=bw;e._bar=_bar;if(!(window.NPLATE232&&NPLATE232.on&&window.MNFIX&&MNFIX.on))_bar(by);
     ctx.fillStyle=(window.__MOBNAME&&__MOBNAME.on)?'#ffffff':lvGapCol(e);
     ctx.font=`${m.boss||m.elite?700:600} ${m.boss?14:11}px "Noto Sans Thai", system-ui, sans-serif`;ctx.textAlign='center';ctx.shadowColor='#000';ctx.shadowBlur=4;
@@ -5048,7 +5048,7 @@ function initAdmUI(){
    ===================================================================== */
 const SHELL_HEAD='<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>\n';
 const HOSTED=!!(window.claude&&typeof window.claude.use==='function');
-let ADMIN=!HOSTED&&/[?&]gm=on\b/.test(location.search);      // REAL v3l21c: admin only with ?gm=on (v3l10) (local file / tests): developer mode
+let ADMIN=!HOSTED&&/[?&]gm=on\b/.test(location.search);      // REAL v3l21d: admin only with ?gm=on (v3l10) (local file / tests): developer mode
 function setAdmin(v){ADMIN=!!v;document.body.classList.toggle('noadmin',!ADMIN);if(!ADMIN){if(G.win==='wGM')closeWin();const d=$('#dev');if(d&&!d.hidden)toggleDev();if(G.edit)toggleEditor(false);}}
 setAdmin(ADMIN);
 (async()=>{if(!HOSTED)return;try{const u=await window.claude.use('user');setAdmin(u?await u.canEdit():false);}catch(e){setAdmin(false);}})();
