@@ -1,4 +1,5 @@
 
+
 /* ---- r301b: sword ground-slam fire ART (DeaRz 1 Dec 22:53 UTC passed the drawn ground-slam fire for the sword: 'Ok ผ่าน'). = swfx_r4.js + from Motion/Art draft swfx_art_DRAFT.js ONLY:
    the ARTG image module (the fist fire pieces recoloured blue-white), fireSpike(), fireEmbers(), the bodies of quake and slamBig (slamBig spike height x0.62), and in skySword only the 12 spikes around the sword (fireSpike calls).
    NOT taken (no verdict yet): the drawn swords (ART module, skySword body stuck in the ground, bladeRing), nor the draft's shake numbers. All helpers local to this file; the global stays window.SKFX (used by swsk2295b only). ?swordfireart=off = the r300 code-drawn look. Debug window.SWORDFIRE ---- */
@@ -20,6 +21,33 @@ function fireSpike(g,v,sx,sy,H,t,fl,ph){ var w0=0.5+0.035*(ph%10), n='spike'+(v%
  g.restore(); }
 // rising embers + heat shimmer for the ground fire (code drawn, additive)
 function fireEmbers(g,o,x,gy,R,age){ g.save(); g.globalCompositeOperation='lighter'; for(var i=0;i<34;i++){ var r=o.r2[i%26], r2=o.r2[(i*7+3)%26], t=age-0.08-r[0]*0.5; if(t<0) continue; var life=0.45+0.4*r2[1], q=t/life; if(q>=1) continue; var a=(i/34+r2[0]*0.1)*TAU, rd=R*(0.15+0.8*r[2]), px=x+Math.cos(a)*rd+Math.sin(t*9+i)*26*q, py=gy+Math.sin(a)*rd*0.3-60-(380+520*r[1])*t*(1-0.35*q), s=(5+7*r2[2])*(1-q*0.6); g.fillStyle=C(q<0.4?WH:CY,0.9*(1-q)*(0.6+0.4*Math.sin(t*50+i))); g.beginPath(); g.arc(px,py,s,0,TAU); g.fill(); g.fillStyle=C(CY,0.25*(1-q)); g.beginPath(); g.arc(px,py,s*2.6,0,TAU); g.fill(); } g.restore(); }
+/* r319 (Code, 3 Dec 2026): sword skill 2 giant sword = Art's drawn sword stuck 24 % in the ground + drawn earth mound + cracks (Motion swfx_dir.js r9, DeaRz passed 3 Dec 15:30 UTC 'ดาบด้วยนะผ่าน', 'ลงเกมจริงได้เลย').
+   Taken from Motion's file ONLY: the SWG + ART image modules and the skySword body. NOT taken: cast direction (o.ang), bladeRing drawn swords, shake numbers. ?swmound=off = the r301b skySword. */
+var SWM_OFF=/[?&]swmound=off\b/.test(String(location.search));
+// drawn art pack r1 from Art (skill_shapes_r1), 2x images; K = stage units per 2x pixel
+// r9: earth mound at the base of the stuck giant sword, drawn by Art (pack swordground_mound_*, @2x, pivot = base centre)
+var SWG=(function(){ var S={"mound_a": {"src": "assets/f8871762529d84c5.png", "px": 180, "py": 108}, "mound_b": {"src": "assets/74bc0374ccb6112e.png", "px": 160, "py": 96}, "mound_c": {"src": "assets/2d2e4c28ff1d3901.png", "px": 111, "py": 82}, "mound_d": {"src": "assets/01785b97c7aa9a94.png", "px": 169, "py": 57}}, k; for(k in S){ S[k].im=new Image(); S[k].im.src=S[k].src; }
+ return function(g,n,x,y,m,al,rot,fl,hs){ var q=S[n]; if(!q||!q.im.complete||!q.im.naturalWidth||al<=0.01) return; g.save(); g.translate(x,y); g.rotate(rot||0); g.scale((fl||1)*m,m*(hs==null?1:hs)); g.globalAlpha*=Math.min(1,al); g.drawImage(q.im,-q.px,-q.py); g.restore(); }; })();
+var ART=(function(){ var S={"fall_straight": {"src": "assets/335a4de779031d9e.png", "w": 128, "h": 376, "px": 64, "py": 26}, "fall_tiltcw": {"src": "assets/6d3a11b0c2e3073e.png", "w": 128, "h": 377, "px": 64, "py": 26}, "fall_tiltccw": {"src": "assets/c919b3b05196a352.png", "w": 130, "h": 376, "px": 65, "py": 26}, "fall_finisher": {"src": "assets/9797dc7c6a09e54e.png", "w": 226, "h": 388, "px": 113, "py": 27}, "stuck_straight": {"src": "assets/fc6901efc97dfb10.png", "w": 206, "h": 325, "px": 103, "py": 309}, "stuck_tilt": {"src": "assets/a933149f3251df00.png", "w": 200, "h": 330, "px": 100, "py": 314}, "crack_a": {"src": "assets/ed0be4c6ef11fe3c.png", "w": 282, "h": 122, "px": 141, "py": 61}, "crack_b": {"src": "assets/afb26f2cf7224e3e.png", "w": 216, "h": 119, "px": 108, "py": 59}}, K=0.5/0.27, k; for(k in S){ S[k].img=new Image(); S[k].img.src=S[k].src; }
+ return function(g,name,x,y,m,al,rot,sx,sy){ var a=S[name]; if(!a||al<=0.01||!a.img.complete||!a.img.naturalWidth) return; g.save(); g.globalAlpha=Math.min(1,al); g.translate(x,y); if(rot) g.rotate(rot); g.scale(K*m*(sx||1),K*m*(sy||1)); g.drawImage(a.img,-a.px,-a.py); g.restore(); }; })();
+
+function skySwordOld(g,o,age,k,layer){ var fw=o.fw, x=o.X+fw*(o.dx||240), gy=o.gy, L=o.L||900, tf=0.09, d=cl(age/tf), y=gy+30-(1-d*d)*1500, hit=age-tf, al=cl((o.life-age)/0.3), i;
+  g.save();
+  if(layer==='back'){ dim(g,0.4*cl(age/0.05)*al); if(hit>0){ g.fillStyle=C(DEEP,0.5*al); g.beginPath(); g.ellipse(x,gy+6,420*eo(hit*5),120*eo(hit*5),0,0,TAU); g.fill(); for(i=0;i<3;i++){ var q=cl((hit-i*0.09)/0.5); if(q<=0||q>=1) continue; g.strokeStyle=C(i%2?PINK:CY,0.9*(1-q)); g.lineWidth=34*(1-q)+2; g.beginPath(); g.ellipse(x,gy+6,(160+760*eo(q)),(160+760*eo(q))*0.3,0,0,TAU); g.stroke(); } }
+   var lg=g.createLinearGradient(0,gy,0,gy-1500); lg.addColorStop(0,C(CY,0.5*al)); lg.addColorStop(1,C(CY,0)); g.fillStyle=lg; g.fillRect(x-110,gy-1500,220,1500); g.restore(); return; }
+  if(hit>0&&hit<0.06){ g.fillStyle=C(WH,0.4*(1-hit/0.06)); g.fillRect(-6000,-6000,12000,12000); }
+  var sh=hit>0&&hit<0.2?Math.sin(hit*120)*8*(1-hit/0.2):0; g.save(); g.translate(x+sh,y); var W=L*0.13;
+  glow(g,0,-L*0.5,L*0.55,CY,0.45*al);
+  g.fillStyle=C(VIO,0.9*al); g.beginPath(); g.moveTo(0,0); g.lineTo(-W,-L*0.16); g.lineTo(-W,-L*0.74); g.lineTo(W,-L*0.74); g.lineTo(W,-L*0.16); g.closePath(); g.fill();
+  var bg=g.createLinearGradient(-W,0,W,0); bg.addColorStop(0,C(CY,0.95*al)); bg.addColorStop(0.5,C(WH,al)); bg.addColorStop(1,C(CY,0.95*al)); g.fillStyle=bg; g.beginPath(); g.moveTo(0,-L*0.03); g.lineTo(-W*0.72,-L*0.17); g.lineTo(-W*0.72,-L*0.74); g.lineTo(W*0.72,-L*0.74); g.lineTo(W*0.72,-L*0.17); g.closePath(); g.fill();
+  g.strokeStyle=C(VIO,0.7*al); g.lineWidth=6; g.beginPath(); g.moveTo(0,-L*0.08); g.lineTo(0,-L*0.74); g.stroke();
+  g.fillStyle=C(GOLD,al); g.beginPath(); g.moveTo(-W*2.3,-L*0.74); g.quadraticCurveTo(0,-L*0.7,W*2.3,-L*0.74); g.lineTo(W*2.1,-L*0.79); g.quadraticCurveTo(0,-L*0.76,-W*2.1,-L*0.79); g.closePath(); g.fill();
+  g.fillStyle=C([150,100,30],al); g.fillRect(-W*0.34,-L*0.95,W*0.68,L*0.17); g.fillStyle=C(GOLD,al); g.beginPath(); g.arc(0,-L*0.97,W*0.6,0,TAU); g.fill();
+  var sw=((age*1.6)%1); g.fillStyle=C(WH,0.55*al); g.fillRect(-W*0.7,-L*0.74+L*0.55*sw,W*1.4,L*0.05); g.restore();
+  if(hit>0){ if(SFA_ON){ for(i=0;i<12;i++){ var r=o.r2[i], a=i/12*TAU, t=hit-r[0]*0.05; if(t<0) continue; if(t<0.66) fireSpike(g,i,x+Math.cos(a)*330*(0.85+0.3*r[2]),gy+Math.sin(a)*100,(240+330*r[1]),t,Math.cos(a)>0?1:-1,r[2]*20); } } else { for(i=0;i<12;i++){ var r=o.r2[i], a=i/12*TAU, t=hit-r[0]*0.05; if(t<0) continue; var h=(260+320*r[1])*eo(t/0.08)*(1-ei(t/0.5)); if(h<3) continue; var sx=x+Math.cos(a)*330, sy=gy+Math.sin(a)*100, w=(22+18*r[2])*(1-0.5*cl(t/0.5)); var lg2=g.createLinearGradient(0,sy,0,sy-h); lg2.addColorStop(0,C(WH,0.95)); lg2.addColorStop(0.35,C(CY,0.85)); lg2.addColorStop(1,C(VIO,0)); g.fillStyle=lg2; g.beginPath(); g.moveTo(sx-w,sy); g.lineTo(sx+Math.cos(a)*h*0.35,sy-h); g.lineTo(sx+w,sy); g.closePath(); g.fill(); } }
+   for(i=0;i<20;i++){ var r2=o.r2[i], q2=cl((hit-r2[2]*0.1)/0.5); if(q2<=0) continue; glow(g,x+(r2[0]-0.5)*900*eo(q2),gy-60-(200+420*r2[1])*eo(q2)+260*q2*q2,(8+10*r2[2])*(1-q2),i%2?PINK:CY,0.9*(1-q2)); } }
+  g.restore(); }
+
 var SCALE={riseSlash:1.6,tornado:1.55,slamBig:2.2,vortex:1.6,chargeAura:1.5,moon:1.6,megaCrescent:1.9,steelDome:1,quake:1.15,dashTrail:1.4,skySword:1.3,bladeRing:1.3}, SHAKE={steelDome:7,bladeRing:6,slamBig:14,megaCrescent:14,riseSlash:7,vortex:5,megaPunch:12,chiFist:8,quake:6,punchHit:3};
 function cl(x){ return x<0?0:x>1?1:x; } function eo(x){ x=cl(x); return 1-Math.pow(1-x,3); } function ei(x){ x=cl(x); return x*x; }
 function C(c,a){ if(c===VIO||c===DEEP) a*=1.9; else if(c===CY||c===PINK) a*=1.25; return 'rgba('+c[0]+','+c[1]+','+c[2]+','+cl(a).toFixed(3)+')'; } // normal blending (additive washes out to white on bright sand), so colours are pushed
@@ -211,20 +239,22 @@ var D={
   g.restore(); },
  // light sword pointing DOWN, tip at (0,0), L = total length
  // S2: giant sword of light falls from the sky and plants in the ground
- skySword:function(g,o,age,k,layer){ var fw=o.fw, x=o.X+fw*(o.dx||240), gy=o.gy, L=o.L||900, tf=0.09, d=cl(age/tf), y=gy+30-(1-d*d)*1500, hit=age-tf, al=cl((o.life-age)/0.3), i;
+ skySword:function(g,o,age,k,layer){ if(SWM_OFF) return skySwordOld(g,o,age,k,layer); var fw=o.fw, x=o.X+fw*(o.dx||240), gy=o.gy, L=o.L||900, tf=0.09, d=cl(age/tf), y=gy+(o.L||900)*0.24-(1-d*d)*1500, hit=age-tf, al=cl((o.life-age)/0.3), i;
   g.save();
-  if(layer==='back'){ dim(g,0.4*cl(age/0.05)*al); if(hit>0){ g.fillStyle=C(DEEP,0.5*al); g.beginPath(); g.ellipse(x,gy+6,420*eo(hit*5),120*eo(hit*5),0,0,TAU); g.fill(); for(i=0;i<3;i++){ var q=cl((hit-i*0.09)/0.5); if(q<=0||q>=1) continue; g.strokeStyle=C(i%2?PINK:CY,0.9*(1-q)); g.lineWidth=34*(1-q)+2; g.beginPath(); g.ellipse(x,gy+6,(160+760*eo(q)),(160+760*eo(q))*0.3,0,0,TAU); g.stroke(); } }
+  if(layer==='back'){ dim(g,0.4*cl(age/0.05)*al); if(hit>0){ ART(g,'crack_a',x,gy+8,2.3*(0.7+0.3*eo(hit*8)),al); ART(g,'crack_b',x+40,gy+8,3.4*eo(hit*5),0.8*al); g.fillStyle=C(DEEP,0.5*al); g.beginPath(); g.ellipse(x,gy+6,420*eo(hit*5),120*eo(hit*5),0,0,TAU); g.fill(); for(i=0;i<3;i++){ var q=cl((hit-i*0.09)/0.5); if(q<=0||q>=1) continue; g.strokeStyle=C(i%2?PINK:CY,0.9*(1-q)); g.lineWidth=34*(1-q)+2; g.beginPath(); g.ellipse(x,gy+6,(160+760*eo(q)),(160+760*eo(q))*0.3,0,0,TAU); g.stroke(); } }
    var lg=g.createLinearGradient(0,gy,0,gy-1500); lg.addColorStop(0,C(CY,0.5*al)); lg.addColorStop(1,C(CY,0)); g.fillStyle=lg; g.fillRect(x-110,gy-1500,220,1500); g.restore(); return; }
   if(hit>0&&hit<0.06){ g.fillStyle=C(WH,0.4*(1-hit/0.06)); g.fillRect(-6000,-6000,12000,12000); }
-  var sh=hit>0&&hit<0.2?Math.sin(hit*120)*8*(1-hit/0.2):0; g.save(); g.translate(x+sh,y); var W=L*0.13;
-  glow(g,0,-L*0.5,L*0.55,CY,0.45*al);
-  g.fillStyle=C(VIO,0.9*al); g.beginPath(); g.moveTo(0,0); g.lineTo(-W,-L*0.16); g.lineTo(-W,-L*0.74); g.lineTo(W,-L*0.74); g.lineTo(W,-L*0.16); g.closePath(); g.fill();
-  var bg=g.createLinearGradient(-W,0,W,0); bg.addColorStop(0,C(CY,0.95*al)); bg.addColorStop(0.5,C(WH,al)); bg.addColorStop(1,C(CY,0.95*al)); g.fillStyle=bg; g.beginPath(); g.moveTo(0,-L*0.03); g.lineTo(-W*0.72,-L*0.17); g.lineTo(-W*0.72,-L*0.74); g.lineTo(W*0.72,-L*0.74); g.lineTo(W*0.72,-L*0.17); g.closePath(); g.fill();
-  g.strokeStyle=C(VIO,0.7*al); g.lineWidth=6; g.beginPath(); g.moveTo(0,-L*0.08); g.lineTo(0,-L*0.74); g.stroke();
-  g.fillStyle=C(GOLD,al); g.beginPath(); g.moveTo(-W*2.3,-L*0.74); g.quadraticCurveTo(0,-L*0.7,W*2.3,-L*0.74); g.lineTo(W*2.1,-L*0.79); g.quadraticCurveTo(0,-L*0.76,-W*2.1,-L*0.79); g.closePath(); g.fill();
-  g.fillStyle=C([150,100,30],al); g.fillRect(-W*0.34,-L*0.95,W*0.68,L*0.17); g.fillStyle=C(GOLD,al); g.beginPath(); g.arc(0,-L*0.97,W*0.6,0,TAU); g.fill();
-  var sw=((age*1.6)%1); g.fillStyle=C(WH,0.55*al); g.fillRect(-W*0.7,-L*0.74+L*0.55*sw,W*1.4,L*0.05); g.restore();
-  if(hit>0){ if(SFA_ON){ for(i=0;i<12;i++){ var r=o.r2[i], a=i/12*TAU, t=hit-r[0]*0.05; if(t<0) continue; if(t<0.66) fireSpike(g,i,x+Math.cos(a)*330*(0.85+0.3*r[2]),gy+Math.sin(a)*100,(240+330*r[1]),t,Math.cos(a)>0?1:-1,r[2]*20); } } else { for(i=0;i<12;i++){ var r=o.r2[i], a=i/12*TAU, t=hit-r[0]*0.05; if(t<0) continue; var h=(260+320*r[1])*eo(t/0.08)*(1-ei(t/0.5)); if(h<3) continue; var sx=x+Math.cos(a)*330, sy=gy+Math.sin(a)*100, w=(22+18*r[2])*(1-0.5*cl(t/0.5)); var lg2=g.createLinearGradient(0,sy,0,sy-h); lg2.addColorStop(0,C(WH,0.95)); lg2.addColorStop(0.35,C(CY,0.85)); lg2.addColorStop(1,C(VIO,0)); g.fillStyle=lg2; g.beginPath(); g.moveTo(sx-w,sy); g.lineTo(sx+Math.cos(a)*h*0.35,sy-h); g.lineTo(sx+w,sy); g.closePath(); g.fill(); } }
+  var sh=hit>0&&hit<0.2?Math.sin(hit*120)*8*(1-hit/0.2):0, mS=L/718, sq=hit>0&&hit<0.12?1-0.1*Math.sin(hit/0.12*Math.PI):1;
+  if(hit<0.02){ var sg=g.createLinearGradient(0,y-L,0,y-L-900); sg.addColorStop(0,C(WH,0.8)); sg.addColorStop(0.3,C(CY,0.6)); sg.addColorStop(1,C(CY,0)); g.fillStyle=sg; g.beginPath(); g.moveTo(x-70,y-L*0.8); g.lineTo(x,y-L-900); g.lineTo(x+70,y-L*0.8); g.closePath(); g.fill(); }
+  glow(g,x+sh,y-L*0.5,L*0.6,CY,0.4*al);
+  g.save(); g.beginPath(); g.rect(x-9000,gy-9000,18000,9000+6); g.clip(); ART(g,'fall_finisher',x+sh,y-L*sq+(hit>0?L*(1-sq):0),mS,al,0,1,sq); g.restore();
+  if(hit>0&&hit<0.25){ glow(g,x,gy-L*0.35,L*0.5*(1-hit/0.25),WH,0.55*(1-hit/0.25)); }
+  if(hit>0){ var mu=eo(hit/0.08), m1=cl(hit/0.05), m2=cl((hit-0.03)/0.07), m3=cl((hit-0.07)/0.08), bo=1+0.22*Math.sin(Math.min(1,hit/0.22)*Math.PI)*(1-cl(hit/0.3)*0.4), MW=1.5;
+   g.fillStyle='rgba(60,36,20,'+(0.5*al).toFixed(3)+')'; g.beginPath(); g.ellipse(x,gy+12,300*mu,56*mu,0,0,TAU); g.fill();
+   SWG(g,'mound_d',x,gy+26,MW*(0.6+0.5*m1),al*(1-m2),0,1,1); SWG(g,'mound_b',x,gy+28,MW*(0.8+0.2*m2),al*m2*(1-m3),0,1,0.7+0.3*m2); SWG(g,'mound_a',x,gy+30,MW,al*m3,0,1,bo);
+   SWG(g,'mound_c',x-fw*330,gy+34,0.9,al*cl((hit-0.05)/0.08),0,-1,0.6+0.4*eo(cl((hit-0.05)/0.1))); SWG(g,'mound_c',x+fw*340,gy+20,0.75,al*cl((hit-0.08)/0.08),0,1,0.6+0.4*eo(cl((hit-0.08)/0.1)));
+   for(i=0;i<7;i++){ var rr=o.r2[i+12], td=hit-rr[2]*0.04; if(td<0||td>0.5) continue; var px=x+(rr[0]-0.5)*700*td/0.5*1.6, py=gy-10-(520+500*rr[1])*td+2300*td*td; if(py>gy+20) continue; var rs=10+16*rr[2]; g.save(); g.translate(px,py); g.rotate(td*14*(i%2?1:-1)); g.fillStyle='rgba(92,58,32,'+al.toFixed(3)+')'; g.beginPath(); g.moveTo(-rs,rs*0.5); g.lineTo(-rs*0.4,-rs*0.8); g.lineTo(rs*0.7,-rs*0.6); g.lineTo(rs,rs*0.6); g.closePath(); g.fill(); g.fillStyle='rgba(190,138,84,'+al.toFixed(3)+')'; g.beginPath(); g.moveTo(-rs*0.6,rs*0.2); g.lineTo(-rs*0.3,-rs*0.6); g.lineTo(rs*0.4,-rs*0.45); g.closePath(); g.fill(); g.restore(); } }
+  if(hit>0){ for(i=0;i<12;i++){ var r=o.r2[i], a=i/12*TAU, t=hit-r[0]*0.05; if(t<0) continue; if(t<0.66) fireSpike(g,i,x+Math.cos(a)*330*(0.85+0.3*r[2]),gy+Math.sin(a)*100,(240+330*r[1]),t,Math.cos(a)>0?1:-1,r[2]*20); }
    for(i=0;i<20;i++){ var r2=o.r2[i], q2=cl((hit-r2[2]*0.1)/0.5); if(q2<=0) continue; glow(g,x+(r2[0]-0.5)*900*eo(q2),gy-60-(200+420*r2[1])*eo(q2)+260*q2*q2,(8+10*r2[2])*(1-q2),i%2?PINK:CY,0.9*(1-q2)); } }
   g.restore(); },
  // S3: light swords erupt from the ground in 3 widening rings around the hero
@@ -303,4 +333,5 @@ window.SKFX={
  draw:function(g,T,layer){ for(var i=L.length-1;i>=0;i--){ var o=L[i], age=T-o.t0; if(age<0||age>o.life){ if(layer==='front') L.splice(i,1); continue; } g.save(); var sc=SCALE[o.type]; if(sc){ var ox=o.type==='tornado'?o.X+o.fw*o.vx*Math.min(age,0.86):o.X; g.translate(ox,o.gy); g.scale(sc,sc); g.translate(-ox,-o.gy); } D[o.type](g,o,age,age/o.life,layer); g.restore(); } }
 };
 })();
+
 

@@ -13,7 +13,7 @@ if(OFF)return;
 const ERR=(w,e)=>{CS.err=w+': '+((e&&e.message)||e);try{console.error('[CARDS2]',w,e)}catch(_){}};
 const II=()=>window.__ITEMINFO,CD=()=>window.__CARDS;
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const CAP={'atk%':30,'def%':30,'maxHP%':30,'aspd%':10,'crit%':5,'move%':10,'exp%':10,'allDmg%':10,'resFire%':50,'resWater%':50,'resPoison%':50,'resDark%':50},COLCAP=10,PITY=100,RATE=.001;
+const CAP={'atk%':30,'def%':30,'maxHP%':30,'aspd%':10,'crit%':5,'move%':10,'exp%':10,'allDmg%':10,'resFire%':50,'resWater%':50,'resPoison%':50,'resDark%':50},COLCAP=10,PITY=100,RATE=(/[?&]cardrate=old\b/.test(Q)?.001:.0001);CS.rate=RATE;
 const SLOTCAT=s=>s==='headTop'?'head':s;
 /* ---------- helpers: data of a card item ---------- */
 function cardOfId(id){const c=CD()&&CD().items&&CD().items[id];return c||null}

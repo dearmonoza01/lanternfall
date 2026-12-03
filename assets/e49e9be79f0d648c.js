@@ -3,6 +3,38 @@
 // Stage units. Layers: 'back' behind the hero, 'front' over. No rune circles, no ground cracks (DeaRz dagger rules). Slashes are crescent moons: solid violet body + white rim.
 (function(){
 var L=[], SH=[], TAU=Math.PI*2;
+// ---- cast direction (2 Dec 2026, asked by Code for DeaRz): spawn(type,T,o) accepts o.ang = radians on the game screen, 0 = right, +y down.
+// Without o.ang everything behaves as before from o.fw. Model: the ground is a plane; a point at forward distance f and height h maps to
+// (X + cos(ang)*f, gy + sin(ang)*f - h). Upright pieces (pillars, spikes, flames, ground rings) only MOVE (UPR); flat directional pieces
+// (trails, lanes, crescents, thrown shapes) are also turned to point along ang (DIR).
+function ANG(o){ if(o.ang!=null){ var a=o.ang+(o.rev?Math.PI:0), c=Math.cos(a); o.fw=Math.abs(c)<0.01?(o.rev?-(o.fw||1):(o.fw||1)):(c>0?1:-1); o.ca=Math.cos(a); o.sa=Math.sin(a); if(Math.abs(o.sa)<1e-9){ o.sa=0; } o.th=Math.atan2(o.sa*o.fw,o.ca*o.fw); if(Math.abs(o.th)<1e-6) o.th=0; } else { if(o.rev) o.fw=-o.fw; o.ca=o.fw; o.sa=0; o.th=0; } }
+function MP(o,x,y){ if(!o.th) return [x,y]; var f=(x-o.X)*o.fw; return [o.X+o.ca*f, y+o.sa*f]; }
+function UPR(g,o,x,y){ g.save(); if(o.th){ var p=MP(o,x,y); g.translate(p[0]-x,p[1]-y); } }
+function DIR(g,o,x,y){ g.save(); if(o.th){ var p=MP(o,x,y); g.translate(p[0],p[1]); g.rotate(o.th); g.translate(-x,-y); } }
+var MODE={kickArc:function(o,age){ return ['dir',0,o.h||130]; },
+ punchHit:function(o,age){ return ['dir',o.dx||130,o.h||160]; },
+ slamBig:function(o,age){ return ['up',o.dx!=null?o.dx:130]; },
+ quake:function(o,age){ return ['up',o.dx!=null?o.dx:90]; },
+ skySword:function(o,age){ return ['up',o.dx||240]; },
+ bladeRing:function(o,age){ return ['up',o.dx||0]; },
+ steelDome:function(o,age){ return ['up',o.dx||0]; },
+ spinRing:function(o,age){ return ['up',(o.vx||0)*age]; },
+ riseSlash:function(o,age){ return ['up',110]; },
+ fistFan:function(o,age){ return ['dir',0,160]; },
+ tornado:function(o,age){ return ['up',o.vx*Math.min(age,0.86)]; },
+ vortex:function(o,age){ return ['up',130]; },
+ moon:function(o,age){ return ['up',o.dx!=null?o.dx:260]; },
+ thump:function(o,age){ return ['up',o.dx!=null?o.dx:180]; },
+ steam:function(o,age){ return ['up',o.dx||150]; },
+ zap:function(o,age){ return ['up',o.dx||200]; },
+ thunder:function(o,age){ return ['up',o.dx||200]; },
+ smokePuff:function(o,age){ return ['up',o.dx||0]; },
+ shadowCut:function(o,age){ return ['up',o.dx||0]; },
+ xBurst:function(o,age){ return ['dir',o.dx||0,150]; },
+ xSlash:function(o,age){ return ['up',o.dx||140]; },
+ stormShadows:function(o,age){ return ['up',o.dx||0]; },
+ plungeHit:function(o,age){ return ['up',o.dx||0]; },
+ smokeCloud:function(o,age){ return ['up',o.dx||0]; }};
 var SCALE={riseSlash:2.0,spinRing:1.75,shadowDash:1.7,shadowCut:1.75,xBurst:1.75,xSlash:1.75,stormShadows:1.75,plungeHit:1.75,smokeCloud:1.75,venomFan:1.7,blinkLine:1.3}, SHAKE={venomFan:6,xBurst:9,plungeHit:13,smokeCloud:5,riseSlash:6,shadowDash:5,venomDagger:3};
 function cl(x){ return x<0?0:x>1?1:x; } function eo(x){ x=cl(x); return 1-Math.pow(1-x,3); } function ei(x){ x=cl(x); return x*x; }
 function C(c,a){ return 'rgba('+c[0]+','+c[1]+','+c[2]+','+cl(a).toFixed(3)+')'; }
@@ -20,8 +52,24 @@ function moon(g,R,d,a,al){ crescent(g,R+10,d*1.5,a,DEEP,0.55*al); crescent(g,R,d
 // one smoke blob (dark violet, lit from the top)
 function blob(g,x,y,r,al){ if(r<2||al<=0.01) return; var gr=g.createRadialGradient(x-r*0.25,y-r*0.35,r*0.1,x,y,r); gr.addColorStop(0,C(HL,0.5*al)); gr.addColorStop(0.4,C(MID,0.46*al)); gr.addColorStop(0.75,C(DEEP,0.3*al)); gr.addColorStop(1,C(DEEP,0)); g.fillStyle=gr; g.beginPath(); g.arc(x,y,r,0,TAU); g.fill(); }
 // shadow clone: dark lunging figure facing +x, s = height, feet at (0,0). Green eyes, two blade glints, smoke tail.
-var CURSC=1, HEROU=330/300;   /* r295b (Code): clone height multiplier, set from the measured in-game hero height via SKFX.heroU(v) */
-function shade(g,s,al,pose){ if(al<=0.01) return; var u=HEROU/CURSC; g.save(); g.scale(u,u); g.lineJoin='round'; g.lineCap='round';
+var CURSC=1;
+// r7: shadow clone = the real hero puppet as a dark violet shadow (DeaRz 2 Dec). Falls back to the code silhouette when no hero renderer.
+var SHC={}, SHF=(window.SHADE_FACE||1), SHADEOFF=false;
+function heroShade(k){ if(k in SHC) return SHC[k]; if(!window.drawCombo||!window.comboPose) return (SHC[k]=null);
+  var def={a:[1,0.45],b:[1,0.35],c:[4,0.55]}[k], W=680,H=620,ox=340,oy=560, c=document.createElement('canvas'); c.width=W; c.height=H; var x=c.getContext('2d');
+  /* r318 (Code, game glue): dagger clip pose = window.DGFX_POSE (window.comboPose belongs to another weapon in the game); the puppet is drawn through its un-hooked draw so a running skill does not replace the pose */
+  var U=window.PUPPET, hk=U&&U._dgsk2Orig&&U.draw!==U._dgsk2Orig?U.draw:null;
+  try{ if(hk) U.draw=U._dgsk2Orig; var ps=(window.DGFX_POSE||window.comboPose)(def[0],def[1],'solo'), pp=Object.create(ps); pp.lunge=0; pp.air=0; pp.alpha=1; pp.turn=0; window.drawCombo(x,ox,oy,window.SHADE_SC||0.55,SHF,pp); }catch(e){ if(hk) U.draw=hk; return (SHC[k]=null); } if(hk) U.draw=hk;
+  x.globalCompositeOperation='source-atop'; x.fillStyle='rgba(20,9,38,0.9)'; x.fillRect(0,0,W,H);
+  var c2=document.createElement('canvas'); c2.width=W; c2.height=H; var y=c2.getContext('2d'); y.shadowColor='rgba(170,90,255,0.95)'; y.shadowBlur=14; y.drawImage(c,0,0); y.shadowBlur=5; y.shadowColor='rgba(225,190,255,0.9)'; y.drawImage(c,0,0);
+  c2.ox=ox; c2.oy=oy; return (SHC[k]=c2); }
+function shade(g,s,al,pose){ if(al<=0.01) return; var im=SHADEOFF?null:heroShade(pose==='c'?'c':(pose?'b':'a')); if(!im) return shadeOld(g,s,al,pose);
+  var u=1/CURSC; g.save(); g.scale(u,u);
+  for(var i=0;i<4;i++){ g.fillStyle=C(DEEP,0.3*al*(1-i/4)); g.beginPath(); g.ellipse(-100-i*75,-170+i*8,76-i*8,105-i*14,0,0,TAU); g.fill(); }
+  g.rotate(0.13); g.globalAlpha=g.globalAlpha*Math.min(1,al);
+  g.globalAlpha*=0.35; g.drawImage(im,-im.ox-46,-im.oy); g.globalAlpha/=0.35; g.drawImage(im,-im.ox,-im.oy);
+  g.restore(); }
+function shadeOld(g,s,al,pose){ if(al<=0.01) return; var u=330/300/CURSC; g.save(); g.scale(u,u); g.lineJoin='round'; g.lineCap='round';
   for(var i=0;i<4;i++){ g.fillStyle=C(DEEP,0.34*al*(1-i/4)); g.beginPath(); g.ellipse(-90-i*70,-150+i*8,70-i*8,95-i*14,0,0,TAU); g.fill(); }
   g.fillStyle=C([22,10,40],0.96*al); g.strokeStyle=C(VIO,0.8*al); g.lineWidth=5;
   g.beginPath(); g.moveTo(-70,-8); g.lineTo(-20,-110); g.quadraticCurveTo(-30,-190,40,-215); g.quadraticCurveTo(95,-210,110,-170); g.lineTo(70,-120); g.lineTo(95,-40); g.lineTo(130,-4); g.lineTo(84,0); g.lineTo(30,-70); g.lineTo(-30,-2); g.closePath(); g.fill(); g.stroke(); // body + legs
@@ -39,6 +87,19 @@ function dagger(g,L,al){ if(al<=0.01) return; var w=L*0.11; glow(g,L*0.5,0,L*0.4
   g.fillStyle=C(PINK,al); g.beginPath(); g.moveTo(L*0.03,-w*0.55); g.quadraticCurveTo(L*0.7,-w*0.5,L,0); g.lineTo(L*0.03,0); g.closePath(); g.fill();
   g.strokeStyle=C(CY,0.9*al); g.lineWidth=Math.max(2,w*0.14); g.beginPath(); g.moveTo(L*0.08,0); g.lineTo(L*0.9,0); g.stroke(); }
 function motes(g,o,x,y,sx,sy,n,age,al){ for(var i=0;i<n;i++){ var r=o.r2[i%26], q=cl((age-r[2]*0.12)/0.5); if(q<=0||q>=1) continue; glow(g,x+(r[0]-0.5)*sx*(0.4+q),y+(r[1]-0.5)*sy-90*q,(7+9*r[2])*(1-q),i%3?CY:PINK,0.9*al*(1-q)); } }
+// r8: poison thorns drawn by Art (pack thornspike_*, @2x, pivot = base centre). DeaRz 2 Dec: replaces the code light spikes of plungeHit.
+var THG=(function(){ var S={"thorn1_full": {"src": "assets/5c628a9f6dbc6f3d.png", "px": 108, "py": 642}, "thorn2_full": {"src": "assets/c78aa50bb9ebd2f6.png", "px": 138, "py": 588}, "thorn3_full": {"src": "assets/ee4ebd45bb0543d5.png", "px": 150, "py": 688}, "thorn4_full": {"src": "assets/70d85e8462548235.png", "px": 87, "py": 676}, "thorn1_rising": {"src": "assets/c3d6cf5f46d9b94e.png", "px": 110, "py": 271}, "thorn2_rising": {"src": "assets/ae9df4753a3ffbe8.png", "px": 125, "py": 248}, "thorn3_rising": {"src": "assets/9bd11e53240790a3.png", "px": 147, "py": 319}, "thorn4_rising": {"src": "assets/d6b1ff1686e79613.png", "px": 117, "py": 271}, "thorn1_dying": {"src": "assets/5dc1cfe26589b717.png", "px": 117, "py": 328}, "thorn2_dying": {"src": "assets/b9c7a35a6acb3ae6.png", "px": 113, "py": 327}, "thorn3_dying": {"src": "assets/76847c09d4d94ef1.png", "px": 132, "py": 387}, "thorn4_dying": {"src": "assets/c4764b3fe488123f.png", "px": 95, "py": 325}}, k; for(k in S){ S[k].im=new Image(); S[k].im.src=S[k].src; }
+ return function(g,n,x,y,m,al,rot,fl,hs){ var q=S[n]; if(!q||!q.im.complete||!q.im.naturalWidth||al<=0.01) return; g.save(); g.translate(x,y); g.rotate(rot||0); g.scale((fl||1)*m,m*(hs==null?1:hs)); g.globalAlpha*=Math.min(1,al); g.drawImage(q.im,-q.px,-q.py); g.restore(); }; })();
+// r11: 20 thorns scattered over the whole impact area (radius 110-540 stage units, ellipse 0.3), bursting outward as a wave
+var THN=20, THP=(function(){ var L=[], i; for(i=0;i<THN;i++){ var fr=(i*0.618034)%1, a=i*2.39996+0.4*Math.sin(i*1.3), rad=110+430*Math.sqrt((i+0.5)/THN)*(0.88+0.24*fr); L.push([Math.cos(a)*rad,Math.sin(a)*rad*0.3,rad/540*0.1,i]); } L.sort(function(p,q){ return p[1]-q[1]; }); return L; })();
+var THH=[642,588,688,676], THORD=[0,1,2,3,4,5,6,7,8,9,10,11].sort(function(p,q){ return Math.sin(p/12*TAU)-Math.sin(q/12*TAU); });
+// one thorn: bud bursts out (rising) -> full thorn shoots up with a small overshoot and sway -> breaks down to a melting stump (dying); green splash + drops in code
+function thornSpike(g,v,sx,sy,H,t,fl,lean,r){ var vi=(v%2)?3:0, n='thorn'+(vi+1), m=H/THH[vi], a=cl(t/0.09), b=cl((t-0.36)/0.12), end=cl((t-0.42)/0.2), sw=Math.sin(t*26+v*1.7)*0.035*(1-b);
+ glow(g,sx,sy-8,(70+60*a)*(1-end),CY,0.55*a*(1-end));
+ if(a<1) THG(g,n+'_rising',sx,sy,m*(0.8+0.6*a),1-a*a,lean,fl,1);
+ if(a>0&&b<1){ var ov=1+0.12*Math.sin(Math.min(1,t/0.2)*Math.PI); THG(g,n+'_full',sx,sy,m,Math.min(1,a*1.6)*(1-b),lean+sw,fl,(0.3+0.7*eo(a))*ov); }
+ if(b>0) THG(g,n+'_dying',sx,sy,m*1.05,b*(1-end)*(1-end),lean,fl,1-0.45*end);
+ for(var d=0;d<3;d++){ var rr=(r[(d+v)%3]*7.3+d*0.37)%1, td=t-0.06-d*0.03; if(td<0||td>0.42) continue; var vx=(rr-0.5)*520+fl*60, px=sx+vx*td, py=sy-H*(0.55+0.3*rr)-(380+300*rr)*td+1900*td*td; if(py>sy) continue; g.fillStyle=C(CY,0.95*(1-td/0.42)); g.beginPath(); g.ellipse(px,py,5+4*rr,8+7*rr,0,0,TAU); g.fill(); } }
 var LIFE={smokePuff:0.6,shadowDash:0.6,shadowCut:0.38,xBurst:0.5,venomDagger:0.56,xSlash:0.32,blinkLine:0.24,venomFan:0.55,stormShadows:0.82,plunge:0.24,plungeHit:0.65,smokeCloud:0.95,riseSlash:0.55,spinRing:0.4};
 var D={
  riseSlash:function(g,o,age,k,layer){ if(layer!=='front') return; var fw=o.fw, x=o.X+fw*110, gi=cl(age/0.05), al=gi*(1-k*k), up=260*eo(k);
@@ -58,12 +119,12 @@ var D={
   glow(g,x,y,170*s*(1-k),VIO,0.7*cl(1-age/0.12)); motes(g,o,x,y,360*s,300*s,10,age,1); },
  // S1: dash through. dark streak, shadow at the head, 3 moon cuts along the way
  shadowDash:function(g,o,age,k,layer){ var fw=o.fw, len=o.len, dt=o.dt||0.15, pr=cl(age/dt), al=age<0.26?1:1-(age-0.26)/0.34, x0=o.X, y=o.gy-150, x1=x0+fw*len*pr, i;
-  if(layer==='back'){ dim(g,0.3*cl(age/0.04)*cl(al)); for(i=0;i<8;i++){ var u=(i+0.5)/8; if(pr<u) continue; var q=cl((age-dt*u)/0.45); blob(g,x0+fw*len*u,o.gy-30-50*q,80+70*q,0.8*(1-q)); } return; }
-  g.save(); function taper(h,col,a){ g.fillStyle=C(col,a*al); g.beginPath(); g.moveTo(x0,y); g.quadraticCurveTo(x0+(x1-x0)*0.75,y-h,x1,y); g.quadraticCurveTo(x0+(x1-x0)*0.75,y+h,x0,y); g.fill(); }
+  if(layer==='back'){ dim(g,0.3*cl(age/0.04)*cl(al)); for(i=0;i<8;i++){ var u=(i+0.5)/8; if(pr<u) continue; var q=cl((age-dt*u)/0.45); UPR(g,o,x0+fw*len*u,o.gy); blob(g,x0+fw*len*u,o.gy-30-50*q,80+70*q,0.8*(1-q)); g.restore(); } return; }
+  DIR(g,o,x0,y); function taper(h,col,a){ g.fillStyle=C(col,a*al); g.beginPath(); g.moveTo(x0,y); g.quadraticCurveTo(x0+(x1-x0)*0.75,y-h,x1,y); g.quadraticCurveTo(x0+(x1-x0)*0.75,y+h,x0,y); g.fill(); }
   taper(210,DEEP,0.6); taper(120,VIO,0.7); taper(34,WH,0.95);
   for(i=0;i<14;i++){ var r=o.r2[i], lx=x0+fw*len*pr*r[0], ly=y+(r[1]-0.5)*300; g.strokeStyle=C(i%3?PINK:CY,0.65*al*(1-r[0]*0.5)); g.lineWidth=2+4*r[2]; g.beginPath(); g.moveTo(lx,ly); g.lineTo(lx-fw*(140+220*r[2]),ly); g.stroke(); }
   for(i=0;i<3;i++){ var ta=dt*(0.4+0.2*i), tc=age-ta; if(tc<0) continue; var qc=cl(tc/0.3), a2=(1-qc)*(1-qc), cxp=x0+fw*len*(0.42+0.2*i); g.save(); g.translate(cxp,y-10+(i-1)*24); g.scale(fw,1); g.rotate((i%2?0.9:-0.9)); g.translate(-150,0); moon(g,230*(0.7+0.4*eo(qc*3)),64,1.2,a2); g.restore(); glow(g,cxp,y-10,120*(1-qc),CY,0.6*a2); }
-  if(age<dt+0.05){ g.save(); g.translate(x1,o.gy); g.scale(fw,1); shade(g,330,0.9*cl(1-(age-dt)/0.05)); g.restore(); }
+  if(age<dt+0.05){ g.save(); g.translate(x1,y); g.rotate(-o.th); g.translate(0,150); g.scale(fw,1); shade(g,330,0.9*cl(1-(age-dt)/0.05)); g.restore(); }
   g.restore(); },
  // S1: after-shadow follows and cuts again
  shadowCut:function(g,o,age,k,layer){ if(layer!=='front') return; var fw=o.fw, x=o.X+fw*(o.dx||0), y=o.gy-150, a=(1-k)*(1-k), q=eo(k*1.6); g.save();
@@ -99,19 +160,19 @@ var D={
   for(i=0;i<2;i++){ g.save(); g.translate(x,y); g.scale(fw,1); g.rotate(i?0.8:-0.8); g.translate(-190*s,0); moon(g,260*s*(0.75+0.35*eo(k*3)),70*s,1.15,a); g.restore(); }
   glow(g,x,y,170*s*(1-k),CY,0.7*a); motes(g,o,x,y,340,280,10,age,1); g.restore(); },
  // S2: blink streak from the previous spot to the new one
- blinkLine:function(g,o,age,k,layer){ if(layer!=='front') return; var fw=o.fw, x1=o.X, x0=o.X+fw*o.from, y1=o.gy-150-(o.h||0), y0=o.gy-150, a=(1-k)*(1-k), i; g.save(); g.lineCap='round';
+ blinkLine:function(g,o,age,k,layer){ if(layer!=='front') return; var fw=o.fw, x1=o.X, x0=o.X+fw*o.from, y1=o.gy-150-(o.h||0), y0=o.gy-150, a=(1-k)*(1-k), i, m0=MP(o,x0,y0); x0=m0[0]; y0=m0[1]; g.save(); g.lineCap='round';
   g.strokeStyle=C(DEEP,0.6*a); g.lineWidth=90*a+6; g.beginPath(); g.moveTo(x0,y0); g.lineTo(x1,y1); g.stroke(); g.strokeStyle=C(VIO,0.9*a); g.lineWidth=34*a+3; g.beginPath(); g.moveTo(x0,y0); g.lineTo(x1,y1); g.stroke(); g.strokeStyle=C(WH,a); g.lineWidth=8*a+1; g.beginPath(); g.moveTo(x0,y0); g.lineTo(x1,y1); g.stroke();
-  for(i=0;i<3;i++){ var u=(i+0.5)/3; g.save(); g.translate(x0+(x1-x0)*u,o.gy-(o.h||0)*u); g.scale(o.from<0?fw:-fw,1); shade(g,310,0.4*a*(0.4+u*0.6)); g.restore(); }
+  for(i=0;i<3;i++){ var u=(i+0.5)/3; g.save(); g.translate(x0+(x1-x0)*u,y0+150+(y1-y0)*u); g.scale(o.from<0?fw:-fw,1); shade(g,310,0.4*a*(0.4+u*0.6)); g.restore(); }
   for(i=0;i<10;i++){ var r=o.r2[i], q=cl(age/0.24); glow(g,x0+(x1-x0)*r[0],y0+(y1-y0)*r[0]+(r[1]-0.5)*160-50*q,(6+8*r[2])*(1-q),i%2?CY:PINK,0.9*(1-q)); } g.restore(); },
  // S2 finisher: 5 venom daggers thrown down in a fan from mid-air, each bursts on landing
- venomFan:function(g,o,age,k,layer){ var fw=o.fw, x0=o.X+fw*60, y0=o.gy-(o.h||400), fl=o.fl||0.05, i; if(layer==='back'){ dim(g,0.3*cl(age/0.03)*(1-k)); for(i=0;i<5;i++){ var tx=o.X+fw*(260+i*290), q=cl((age-fl)/0.45); if(q<=0) continue; g.fillStyle=C(DEEP,0.5*(1-q)); g.beginPath(); g.ellipse(tx,o.gy+6,170*eo(q*3),50*eo(q*3),0,0,TAU); g.fill(); g.strokeStyle=C(CY,0.9*(1-q)); g.lineWidth=14*(1-q)+1; g.beginPath(); g.ellipse(tx,o.gy+6,60+210*eo(q),(60+210*eo(q))*0.3,0,0,TAU); g.stroke(); } return; }
-  g.save(); g.lineCap='round';
-  for(i=0;i<5;i++){ var tx2=o.X+fw*(260+i*290), ty=o.gy-10, d=cl((age-i*0.006)/fl), px=x0+(tx2-x0)*d, py=y0+(ty-y0)*d, ang=Math.atan2(ty-y0,tx2-x0), fa=age<fl+0.2?1:cl(1-(age-fl-0.2)/0.2);
+ venomFan:function(g,o,age,k,layer){ var fw=o.fw, x0=o.X+fw*60, y0=o.gy-(o.h||400), fl=o.fl||0.05, i; if(layer==='back'){ dim(g,0.3*cl(age/0.03)*(1-k)); for(i=0;i<5;i++){ var tx=o.X+fw*(260+i*290), q=cl((age-fl)/0.45); if(q<=0) continue; UPR(g,o,tx,o.gy); g.fillStyle=C(DEEP,0.5*(1-q)); g.beginPath(); g.ellipse(tx,o.gy+6,170*eo(q*3),50*eo(q*3),0,0,TAU); g.fill(); g.strokeStyle=C(CY,0.9*(1-q)); g.lineWidth=14*(1-q)+1; g.beginPath(); g.ellipse(tx,o.gy+6,60+210*eo(q),(60+210*eo(q))*0.3,0,0,TAU); g.stroke(); g.restore(); } return; }
+  g.save(); g.lineCap='round'; var mv=MP(o,x0,y0); x0=mv[0]; y0=mv[1];
+  for(i=0;i<5;i++){ var mt=MP(o,o.X+fw*(260+i*290),o.gy-10), tx2=mt[0], ty=mt[1], d=cl((age-i*0.006)/fl), px=x0+(tx2-x0)*d, py=y0+(ty-y0)*d, ang=Math.atan2(ty-y0,tx2-x0), fa=age<fl+0.2?1:cl(1-(age-fl-0.2)/0.2);
    var ta=cl(1-(age-fl)/0.22); if(ta>0){ g.strokeStyle=C(DEEP,0.5*ta); g.lineWidth=20; g.beginPath(); g.moveTo(x0,y0); g.lineTo(px,py); g.stroke(); g.strokeStyle=C(CY,0.75*ta); g.lineWidth=8; g.beginPath(); g.moveTo(x0,y0); g.lineTo(px,py); g.stroke(); g.strokeStyle=C(WH,0.95*ta); g.lineWidth=4; g.beginPath(); g.moveTo(x0,y0); g.lineTo(px,py); g.stroke(); }
    g.save(); g.translate(px,py); g.rotate(ang); var dl=150/CURSC; g.translate(-dl*0.92,0); dagger(g,dl,fa); g.restore();
    if(d>=1){ var q2=cl((age-fl)/0.4), a2=(1-q2)*(1-q2); glow(g,tx2,ty-30,130*(1-q2*0.5),CY,0.8*a2); for(var j=0;j<5;j++){ var r=o.r2[(i*5+j)%26], aa=-Math.PI*(0.15+0.7*j/4), L1=(110+150*r[0])/CURSC*eo(q2*2.5), w=(14+10*r[1])/CURSC*(1-q2); g.fillStyle=C(j%2?CY:VIO,0.95*(1-q2)); g.beginPath(); g.moveTo(tx2-w,ty); g.lineTo(tx2+Math.cos(aa)*L1,ty+Math.sin(aa)*L1); g.lineTo(tx2+w,ty); g.closePath(); g.fill(); }
     blob(g,tx2,ty-60-80*q2,110+110*q2,0.8*(1-q2)); } }
-  motes(g,o,o.X+fw*840,o.gy-120,1500,300,22,age-fl,1); g.restore(); },
+  UPR(g,o,o.X+fw*840,o.gy); motes(g,o,o.X+fw*840,o.gy-120,1500,300,22,age-fl,1); g.restore(); g.restore(); },
  // S3: 8 shadows dash through the target area one after another, each leaves a moon cut
  stormShadows:function(g,o,age,k,layer){ var fw=o.fw, cxp=o.X+fw*(o.dx||0), cy=o.gy-150, n=o.n||8, gap=o.gap||0.06, i, env=cl(age/0.05)*cl((o.life-age)/0.2);
   if(layer==='back'){ dim(g,0.4*env); for(i=0;i<8;i++){ var r=o.r2[i], q=((age*1.3+r[0])%1), a=r[1]*TAU; blob(g,cxp+Math.cos(a)*420*(0.5+0.5*q),o.gy-20+Math.sin(a)*120-50*q,90+80*q,0.5*env*(1-q)); } return; }
@@ -131,8 +192,8 @@ var D={
   if(layer==='back'){ dim(g,0.4*cl(age/0.03)*(1-k)); g.fillStyle=C(DEEP,0.6*(1-k)); g.beginPath(); g.ellipse(x,gy+4,520*eo(k*3),150*eo(k*3),0,0,TAU); g.fill();
    for(i=0;i<3;i++){ var q=cl((age-i*0.07)/0.5); if(q<=0||q>=1) continue; g.strokeStyle=C(i%2?CY:VIO,0.9*(1-q)); g.lineWidth=30*(1-q)+2; g.beginPath(); g.ellipse(x,gy+6,(120+560*eo(q)),(120+560*eo(q))*0.3,0,0,TAU); g.stroke(); } g.restore(); return; }
   if(age<0.05){ g.fillStyle=C(WH,0.28*(1-age/0.05)); g.fillRect(-6000,-6000,12000,12000); }
-  for(i=0;i<12;i++){ var r=o.r2[i], a=i/12*TAU, t=age-r[0]*0.05; if(t<0) continue; var h=(240+300*r[1])*eo(t/0.08)*(1-ei(t/0.5)); if(h<3) continue; var sx=x+Math.cos(a)*300, sy=gy+Math.sin(a)*90, w=(20+18*r[2])*(1-0.5*cl(t/0.5)), lean=Math.cos(a)*0.5;
-   var lg=g.createLinearGradient(0,sy,0,sy-h); lg.addColorStop(0,C(WH,0.95)); lg.addColorStop(0.35,C(VIO,0.9)); lg.addColorStop(1,C(CY,0)); g.fillStyle=lg; g.beginPath(); g.moveTo(sx-w,sy); g.lineTo(sx+lean*h,sy-h); g.lineTo(sx+w,sy); g.closePath(); g.fill(); }
+  for(var j=0;j<THN;j++){ var P=THP[j], r=o.r2[P[3]%26], t=age-P[2]; if(t<0) continue;
+   thornSpike(g,P[3],x+P[0],gy+P[1],0.5*(250+290*r[1])*(0.9+0.1*P[1]/160),t,P[0]>=0?1:-1,P[0]/560*0.2,r); }
   for(i=0;i<10;i++){ var r2=o.r2[i+12], a2=i/10*TAU+r2[0]; blob(g,x+Math.cos(a2)*(140+420*eo(k)),gy-40+Math.sin(a2)*(40+110*eo(k))-80*k,(100+80*r2[1])*(0.6+0.6*eo(k*2)),0.8*(1-k*k)); }
   for(i=0;i<2;i++){ g.save(); g.translate(x,gy-150); g.rotate(i?0.8:-0.8); var th=(1-k)*(1-k), Lh=520*(0.5+0.5*eo(k*5)); g.fillStyle=C(VIO,0.95*th); g.beginPath(); g.ellipse(0,0,Lh,26*th+3,0,0,TAU); g.fill(); g.fillStyle=C(WH,th); g.beginPath(); g.ellipse(0,0,Lh*0.94,8*th+1,0,0,TAU); g.fill(); g.restore(); }
   motes(g,o,x,gy-150,900,400,22,age,1); g.restore(); },
@@ -150,12 +211,11 @@ var D={
   for(i=0;i<20;i++){ var r3=o.r2[i], h=((age*0.9+r3[0])%1); glow(g,x+(r3[1]-0.5)*R*1.7,gy-20-h*420,(6+8*r3[2])*(1-h*0.6),CY,0.75*al*(1-h)); }
   g.restore(); }
 };
-window.SKFX={ heroU:function(v){ if(v>0) HEROU=v; return HEROU; },
+window.SKFX={ heroU:function(v){ return v; }, shadeReset:function(){ SHC={}; }, shadeOff:function(v){ SHADEOFF=!!v; },
  clear:function(){ L.length=0; SH.length=0; },
  shake:function(T){ var x=0,y=0; for(var i=0;i<SH.length;i++){ var a=T-SH[i][0]; if(a<0||a>0.32) continue; var m=SH[i][1]*(1-a/0.32); x+=Math.sin(a*95)*m; y+=Math.cos(a*120)*m*0.7; } return [x,y]; },
- spawn:function(type,T,o){ if(!D[type]) return; var r=rng(Math.floor(T*1000)+type.length*7919); o.type=type; o.t0=T; o.life=LIFE[type]; o.r2=[]; for(var i=0;i<26;i++) o.r2.push([r(),r(),r()]);
+ spawn:function(type,T,o){ if(!D[type]) return; ANG(o); var r=rng(Math.floor(T*1000)+type.length*7919); o.type=type; o.t0=T; o.life=LIFE[type]; o.r2=[]; for(var i=0;i<26;i++) o.r2.push([r(),r(),r()]);
   if(SHAKE[type]) SH.push([T,SHAKE[type]]); if(SH.length>12) SH.shift(); L.push(o); },
- draw:function(g,T,layer){ for(var i=L.length-1;i>=0;i--){ var o=L[i], age=T-o.t0; if(age<0||age>o.life){ if(layer==='front') L.splice(i,1); continue; } g.save(); var sc=SCALE[o.type]; CURSC=sc||1; if(sc){ var ox=(o.type==='venomFan'||o.type==='blinkLine')?o.X:o.X+o.fw*(o.dx||0); g.translate(ox,o.gy); g.scale(sc,sc); g.translate(-ox,-o.gy); } D[o.type](g,o,age,age/o.life,layer); g.restore(); } }
+ draw:function(g,T,layer){ for(var i=L.length-1;i>=0;i--){ var o=L[i], age=T-o.t0; if(age<0||age>o.life){ if(layer==='front') L.splice(i,1); continue; } g.save(); var sc=SCALE[o.type]; CURSC=sc||1; if(sc){ var ox=(o.type==='venomFan'||o.type==='blinkLine')?o.X:o.X+o.fw*(o.dx||0); if(o.th){ var mo=MP(o,ox,o.gy); g.translate((mo[0]-ox)*(1-sc),(mo[1]-o.gy)*(1-sc)); } g.translate(ox,o.gy); g.scale(sc,sc); g.translate(-ox,-o.gy); } var md=o.th&&MODE[o.type]?MODE[o.type](o,age):null; if(md){ if(md[0]==='up') UPR(g,o,o.X+o.fw*md[1],o.gy); else DIR(g,o,o.X+o.fw*md[1],o.gy-md[2]); } D[o.type](g,o,age,age/o.life,layer); if(md) g.restore(); g.restore(); } }
 };
 })();
-
