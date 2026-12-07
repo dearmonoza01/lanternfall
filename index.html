@@ -1,42 +1,5 @@
-<script>window.__LF_BUILD='6e28725e0b';try{if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){var __lfNew=null,__lfDone=false;navigator.serviceWorker.register('sw.js').then(function(r){var __lfD=600000;function nx(){setTimeout(chk,__lfD)}function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(x){if(!x.ok)throw new Error('http '+x.status);return x.json()}).then(function(v){__lfD=600000;if(v&&v.build&&v.build!==window.__LF_BUILD&&v.build!==__lfNew){__lfNew=v.build;r.update().catch(function(){})}nx()}).catch(function(){__lfD=Math.min(Math.max(__lfD*2,1200000),3600000);nx()})}chk()}).catch(function(){});navigator.serviceWorker.addEventListener('controllerchange',function(){if(__lfDone||!__lfNew)return;__lfDone=true;var title=true;try{title=!(typeof G!=='undefined'&&G&&G.state==='play')}catch(e){}if(title){var k='lfReload_'+__lfNew,ok=true;try{var p=+sessionStorage.getItem(k)||0;if(Date.now()-p<120000)ok=false;else sessionStorage.setItem(k,String(Date.now()))}catch(e){}if(ok){location.reload();return}}try{var b=document.createElement('div');b.id='lfUpd';b.style.cssText='position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:2147483000;padding:9px 16px;border-radius:12px;background:rgba(30,20,8,.96);border:1px solid #ffd98a;color:#ffe9b0;font:700 14px system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.5)';b.textContent='มีเวอร์ชันใหม่ของเกม · แตะเพื่อโหลดใหม่';b.onclick=function(){try{if(typeof saveGame==='function')saveGame()}catch(e){}location.reload()};document.body.appendChild(b)}catch(e){}});if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});}}catch(e){}</script>
-<script>
-/* lazyground328 (cloud Code, 7 Dec 2026). DeaRz 7 Dec 00:13 UTC chose "ย่อ+โหลดตามแมพ": the big map ground pictures (Map 1, Map 3, Map 4, Map 12)
-   are no longer downloaded at the title. Each starts downloading when the hero enters its map; the map's own code paints it when it arrives.
-   When a ground arrives after the map is shown, the core tile cache and path mask are dropped, the ground canvas is renewed for maps whose
-   canvas the browser keeps showing stale (Map 4, Map 12; same cure as resizefix r169) and the minimap picture is taken again.
-   Files are found by the maps' own data (window.__M1G273.ground, __M3G277.src, __M4D287.ground, __M12_GROUND.src), so the build's file names do not matter.
-   Must be the FIRST script of the page (it watches picture src settings). Off: ?lazyground=off. Debug: window.LAZYGROUND328 */
-(function(){
-if(/[?&]lazyground=off\b/.test(location.search)) return;
-var M=window.LAZYGROUND328={ver:'lazyground328-r1',held:0,released:[],refreshed:0,cloned:0,err:null};
-var T=[ /* zones, where the map keeps its ground file, renew the ground canvas when it arrives late */
-  {zones:['sylva_lab'],      get:function(){ return window.__M1G273&&__M1G273.ground; }},
-  {zones:['astoria_capital'],get:function(){ return window.__M3G277&&__M3G277.src; }},
-  {zones:['w22_map4_test'],  get:function(){ return window.__M4D287&&__M4D287.ground; }, clone:1},
-  {zones:['map12'],          get:function(){ return window.__M12_GROUND&&__M12_GROUND.src; }, clone:1}];
-var P=[];
-function tail(u){ u=String(u||''); return u.indexOf('base64,')>=0?u:u.split('/').pop().split('?')[0]; }
-function entryOf(u){ var t=tail(u); if(!t) return null; for(var i=0;T.length>i;i++){ var v=null; try{ v=T[i].get(); }catch(_){} if(v&&tail(v)===t) return T[i]; } return null; }
-function cur(){ try{ return (typeof G!=='undefined'&&G&&G.state==='play')?G.zone:null; }catch(_){ return null; } }
-var d=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src'), sa=Element.prototype.setAttribute;
-function hold(img,url){ var e=entryOf(url); if(!e) return false; var c=cur(); if(c&&e.zones.indexOf(c)>=0) return false;
-  for(var i=0;P.length>i;i++) if(P[i].img===img){ P[i].url=url; return true; }
-  P.push({img:img,url:url,e:e}); M.held++; return true; }
-Object.defineProperty(HTMLImageElement.prototype,'src',{configurable:true,enumerable:d.enumerable,get:function(){ return d.get.call(this); },
-  set:function(v){ try{ if(hold(this,v)) return; }catch(er){ M.err=String(er); } d.set.call(this,v); }});
-Element.prototype.setAttribute=function(n,v){ try{ if(this instanceof HTMLImageElement&&String(n).toLowerCase()==='src'&&hold(this,v)) return; }catch(er){ M.err=String(er); } return sa.apply(this,arguments); };
-function refresh(p){
-  try{ if(typeof trnClear==='function') trnClear(); }catch(_){}
-  try{ if(typeof LMASK!=='undefined') LMASK=null; }catch(_){}
-  try{ if(p.e.clone&&typeof BG!=='undefined'&&BG&&BG.getContext&&!(window.__TILEBG&&__TILEBG.zone===G.zone)){ var c=document.createElement('canvas'); c.width=BG.width; c.height=BG.height; c.getContext('2d').drawImage(BG,0,0); BG=c; M.cloned++; } }catch(er){ M.err='clone '+er.message; }
-  try{ if(window.__MINIMAP2&&__MINIMAP2.capture) __MINIMAP2.capture(G.zone); }catch(_){}
-  M.refreshed++; }
-function watch(p){ try{ p.img.addEventListener('load',function(){ setTimeout(function(){ try{ if(p.e.zones.indexOf(cur())>=0) refresh(p); }catch(_){} },250); },{once:true}); }catch(_){} }
-function tick(){ try{ var c=cur(); if(!c||!P.length) return; for(var i=P.length-1;i>=0;i--){ var p=P[i]; if(p.e.zones.indexOf(c)>=0){ P.splice(i,1); watch(p); d.set.call(p.img,p.url); M.released.push(tail(p.url).slice(0,24)+'@'+c); } } }catch(er){ M.err=String(er); } }
-M.pending=function(){ return P.map(function(p){ return tail(p.url).slice(0,24); }); };
-setInterval(tick,150);
-})();
-</script>
+<script>window.__LF_BUILD='a6738b8b6f';try{if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){var __lfNew=null,__lfDone=false;navigator.serviceWorker.register('sw.js').then(function(r){var __lfD=600000;function nx(){setTimeout(chk,__lfD)}function chk(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(x){if(!x.ok)throw new Error('http '+x.status);return x.json()}).then(function(v){__lfD=600000;if(v&&v.build&&v.build!==window.__LF_BUILD&&v.build!==__lfNew){__lfNew=v.build;r.update().catch(function(){})}nx()}).catch(function(){__lfD=Math.min(Math.max(__lfD*2,1200000),3600000);nx()})}chk()}).catch(function(){});navigator.serviceWorker.addEventListener('controllerchange',function(){if(__lfDone||!__lfNew)return;__lfDone=true;var title=true;try{title=!(typeof G!=='undefined'&&G&&G.state==='play')}catch(e){}if(title){var k='lfReload_'+__lfNew,ok=true;try{var p=+sessionStorage.getItem(k)||0;if(Date.now()-p<120000)ok=false;else sessionStorage.setItem(k,String(Date.now()))}catch(e){}if(ok){location.reload();return}}try{var b=document.createElement('div');b.id='lfUpd';b.style.cssText='position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:2147483000;padding:9px 16px;border-radius:12px;background:rgba(30,20,8,.96);border:1px solid #ffd98a;color:#ffe9b0;font:700 14px system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.5)';b.textContent='มีเวอร์ชันใหม่ของเกม · แตะเพื่อโหลดใหม่';b.onclick=function(){try{if(typeof saveGame==='function')saveGame()}catch(e){}location.reload()};document.body.appendChild(b)}catch(e){}});if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});}}catch(e){}</script>
+<script src="assets/7722419c289b1f73.js"></script>
 <script src="assets/add59aa9722f6911.js"></script>
 <script>/* r240 NOCANDLE240 (?nocandle=off): DeaRz 26 Nov 10:14 BKK candle shows for a moment at game start. The only candle in the game is the 🕯 button of the monk-quest GM test tray #mqGM; it was hidden by script after creation (+ REAL's 800 ms sweep), so anything that re-showed it showed it until the next sweep. Now a stylesheet from the first frame keeps it hidden unless ?gm=on. */(function(){try{var q=String(location.search);if(/[?&]nocandle=off\b/.test(q)||/[?&]gm=on\b/.test(q))return;var s=document.createElement('style');s.id='nocandle240';s.textContent='#mqGM{display:none!important}';(document.head||document.documentElement).appendChild(s);window.NOCANDLE240={on:true,ver:'r240'}}catch(e){}})();
 /* REAL v2x (2 Nov 2026): Map 10 r2 merged. Layers DeaRz has not passed yet stay in the file but start OFF:
@@ -962,7 +925,7 @@ body.mobile #raidHud{top:calc(8px + env(safe-area-inset-top,0px));font-size:10.5
     </div>
   </div>
 </div>
-<script>window.__W22=1;</script><script src="assets/6e663722ac185feb.js"></script><script src="assets/c6621a94ec5c6d9a.js"></script>
+<script>window.__W22=1;</script><script src="assets/6e663722ac185feb.js"></script><script src="assets/7059cc86b8768a50.js"></script>
 <script>window.HUD_TEST_BUILD=true;</script>
 <script>window.__EK=[];addEventListener('keydown',function(e){var a=window.__EK;for(var i=0;i<a.length;i++){try{if(a[i](e))return}catch(_){}}},true);</script>
 <script src="assets/73962fb7b3abb605.js"></script>
@@ -4644,13 +4607,13 @@ window.__WM3_IMG='assets/385f11e437ac6565.jpg';
 </script>
 <script src="assets/eb610b11ae1e89df.js"></script>
 
-<script src="assets/8b8dbb5cfcb27982.js"></script>
+<script src="assets/99a79a248e515a41.js"></script>
 <script>
 /* ---- REAL v3l2 (16 Nov 2026): v3l + hides the two remaining dev editor buttons that showed without ?gm=on: "✏️ แก้วงวาร์ป" (#wpEdBtn, every map) and "✏️ แก้พร็อพแมพ 10" (#m10EdBtn, Map 10), plus their panels and the other dev test buttons (#bowTestBtn #stfTestBtn #m4TestBtn #m7TestBtn #m8TestBtn #holyTest #slGmEd). Skipped with ?gm=on. ---- */
 (function(){'use strict';
 if(/[?&]gm=on\b/.test(String(location.search)))return;
 try{const st=document.createElement('style');st.id='realNoDev2';st.textContent='#wpEdBtn,#wpEdPanel,#m10EdBtn,#m10EdPanel,#bowTestBtn,#stfTestBtn,#m4TestBtn,#m7TestBtn,#m8TestBtn,#holyTest,#slGmEd{display:none!important}';(document.head||document.documentElement).appendChild(st);
-if(window.__REAL)__REAL.ver='v3l21v';console.info('[REAL] v3l21v')}catch(e){}
+if(window.__REAL)__REAL.ver='v3l21x';console.info('[REAL] v3l21x')}catch(e){}
 })();
 </script>
 <script src="assets/cfb2c0d8cb14a4cc.js"></script>
@@ -7365,5 +7328,45 @@ function tick(){ try{ var W=window.__WSK, MG=window.__MASTGATE; if(!W||!W.cfg||!
       return MG.mast()>=t?0:1000000+t; }catch(_){ return 0; } }}); });
   W.cfg.unlock=arr; M.fixed++; }catch(e){ M.err=String(e&&e.message||e); } }
 setInterval(tick,500);
+})();
+</script>
+
+<script>
+/* groundfresh329 (cloud Code, 7 Dec 2026). DeaRz 7 Dec 11:39 UTC: Map 5 does not load, same as before (Map 5 ground stays flat green on REAL v3l21v).
+   Cause: Map 5 (and the other maps built the same way) return a flat-colour ground canvas at once and paint the real ground picture into it a moment
+   later. The picture does arrive and is painted, but the screen keeps showing the first flat copy of that canvas (tile cache + the browser's stale copy).
+   Cure, for every map: measure the ground canvas the moment the map builder returns it, then watch it; when its content changes after the map is shown, drop the tile cache and path mask, hand the game a
+   fresh copy of the canvas (same cure as resizefix r169 / lazyground328) and retake the minimap picture.
+   Put it at the very END of the page (it wraps genBG after the maps did). Off: ?groundfresh=off. Debug: window.GROUNDFRESH329 */
+(function(){
+if(/[?&]groundfresh=off\b/.test(location.search)) return;
+var M=window.GROUNDFRESH329={ver:'groundfresh329-r1',checks:0,fresh:0,log:[],err:null};
+var S=null, pc=document.createElement('canvas'); pc.width=24; pc.height=24; var pg=pc.getContext('2d',{willReadFrequently:true});
+function sig(cv){ pg.clearRect(0,0,24,24); pg.drawImage(cv,0,0,24,24); var d=pg.getImageData(0,0,24,24).data, h=0; for(var i=0;d.length>i;i+=4){ h=(h*31+(d[i]>>2)*4096+(d[i+1]>>2)*64+(d[i+2]>>2))|0; } return h; }
+function renew(from,why){
+  var c=document.createElement('canvas'); c.width=from.width; c.height=from.height; c.getContext('2d').drawImage(from,0,0);
+  BG=c; S.cur=c; S.curSig=sig(c);
+  try{ if(typeof trnClear==='function') trnClear(); }catch(_){}
+  try{ if(typeof LMASK!=='undefined') LMASK=null; }catch(_){}
+  try{ if(window.__MINIMAP2&&__MINIMAP2.capture) __MINIMAP2.capture(G.zone); }catch(_){}
+  M.fresh++; if(40>M.log.length) M.log.push(G.zone+':'+why+'@'+Math.round((Date.now()-S.t0)/100)/10);
+}
+function tick(){
+  try{
+    if(typeof G==='undefined'||!G||G.state!=='play'||typeof BG==='undefined'||!BG||!BG.getContext||!BG.width) { S=null; return; }
+    if(window.__TILEBG&&__TILEBG.zone===G.zone){ S=null; return; }
+    var now=Date.now();
+    if(!S||S.zone!==G.zone||S.cur!==BG){ var known=(N&&N.c===BG);   /* N = the canvas the map builder just returned, measured before any late paint */
+      S={zone:G.zone,orig:BG,cur:BG,origSig:known?N.sig:sig(BG),t0:now,last:now}; S.curSig=S.origSig; if(!known) return; }
+    if(now-S.t0>45000&&2500>now-S.last) return;   /* after 45 s on a map, look only every 2.5 s */
+    S.last=now; M.checks++;
+    var o=sig(S.orig);
+    if(o!==S.origSig){ S.origSig=o; renew(S.orig,'ground'); return; }
+    if(S.cur!==S.orig){ var c=sig(S.cur); if(c!==S.curSig){ renew(S.cur,'copy'); } }
+  }catch(er){ M.err=String(er&&er.message||er); }
+}
+var N=null;
+try{ if(typeof genBG==='function'){ var og=genBG; genBG=function(){ var c=og.apply(this,arguments); try{ if(c&&c.getContext&&c.width) N={c:c,sig:sig(c)}; }catch(_){} return c; }; M.wrapped=1; } }catch(er){ M.err='wrap '+er.message; }
+setInterval(tick,400);
 })();
 </script>
